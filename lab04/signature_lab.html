@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Цифровий підпис – ЛР4</title>
+<style>
+  :root {
+    --bg: #f3f4f8;
+    --card: #ffffff;
+    --ink: #1c1f33;
+    --muted: #6e7391;
+    --line: #e1e3ee;
+    --indigo: #2f3a8f;
+    --seal: #a4161a;
+    --ok: #1b7a4a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  header { background: var(--indigo); color: #fff; padding: 20px 40px; display: flex; align-items: center; gap: 18px; }
+  .seal { width: 46px; height: 46px; border-radius: 50%; background: var(--seal); display: grid; place-items: center; font: bold 15px Georgia, serif; box-shadow: inset 0 0 0 3px rgba(255,255,255,.25); }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header .sub { font-size: 13px; opacity: .75; }
+  header .who { margin-left: auto; text-align: right; font-size: 12px; opacity: .8; }
+  nav { display: flex; gap: 6px; padding: 14px 40px 0; }
+  nav button { border: 1px solid var(--line); border-bottom: none; background: #e8eaf3; color: var(--muted); padding: 10px 18px; border-radius: 8px 8px 0 0; font: 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  nav button.active { background: var(--card); color: var(--indigo); font-weight: 600; }
+  main { margin: 0 40px 40px; background: var(--card); border: 1px solid var(--line); border-radius: 0 10px 10px 10px; padding: 26px 30px; }
+  .hidden { display: none; }
+  .cols { display: grid; grid-template-columns: 360px 1fr; gap: 34px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 5px; text-transform: uppercase; letter-spacing: .5px; }
+  input[type=text], textarea, select { width: 100%; padding: 9px 10px; border: 1px solid #c9cde0; border-radius: 6px; font: 14px "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; }
+  textarea { height: 120px; font-family: Consolas, monospace; font-size: 13px; }
+  .btn { margin-top: 16px; margin-right: 6px; padding: 10px 16px; border: none; border-radius: 6px; background: var(--indigo); color: #fff; font: 600 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .btn.alt { background: #fff; color: var(--indigo); border: 1px solid var(--indigo); }
+  .btn.red { background: var(--seal); }
+  .file { border: 2px dashed #c9cde0; border-radius: 8px; padding: 12px; text-align: center; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  h2 { margin: 0 0 12px; font-size: 17px; color: var(--indigo); }
+  h3 { margin: 22px 0 8px; font-size: 14px; color: var(--ink); }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .hex { font: 12px Consolas, "Courier New", monospace; word-break: break-all; background: #f6f7fb; border-radius: 6px; padding: 8px 10px; }
+  .verdict { margin-top: 18px; border-radius: 10px; padding: 18px 22px; display: flex; align-items: center; gap: 18px; }
+  .verdict .big { font: bold 22px Georgia, serif; letter-spacing: 1px; }
+  .verdict.ok { background: #e7f4ec; color: var(--ok); }
+  .verdict.bad { background: #fbe9e9; color: var(--seal); }
+  .verdict .mark { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; color: #fff; flex: none; }
+  .verdict.ok .mark { background: var(--ok); }
+  .verdict.bad .mark { background: var(--seal); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; }
+  .diffbits span.d { background: #fbd5d5; color: var(--seal); }
+  .busy { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <div class="seal">ВА</div>
+  <div>
+    <h1>Особистий цифровий підпис</h1>
+    <div class="sub">RSA на модульній арифметиці · SHA-256 / SHA-384 / SHA-512</div>
+  </div>
+  <div class="who">Захист інформації · ЛР4<br>Водяницька А. Є. · 6.04.122.010.23.1</div>
+</header>
+<nav>
+  <button data-tab="keys" class="active">1. Ключі</button>
+  <button data-tab="sign">2. Підписання</button>
+  <button data-tab="verify">3. Перевірка</button>
+  <button data-tab="attack">4. Підробка</button>
+</nav>
+<main>
+
+  <!-- Ключі -->
+  <section id="keys">
+    <div class="cols">
+      <div>
+        <h2>Генерація пари ключів</h2>
+        <label>Прізвище та ім'я</label>
+        <input type="text" id="kName" value="Водяницька Анастасія">
+        <label>Дата народження (ДДММРРРР)</label>
+        <input type="text" id="kDob" value="18102006">
+        <label>Секретне слово</label>
+        <input type="text" id="kWord" value="Lavanda">
+        <div class="hint">Ключі детерміновані: ті самі дані завжди дають ту саму пару.</div>
+        <button class="btn" id="btnGen">Згенерувати ключі</button>
+        <div id="saveKeys" class="hidden">
+          <button class="btn alt" id="savePub">Зберегти публічний ключ</button>
+          <button class="btn alt" id="savePriv">Зберегти приватний ключ</button>
+        </div>
+        <label style="margin-top:24px">Або завантажити ключі з файлів</label>
+        <div class="file" id="pickKeys">Обрати public_key.json і private_key.json</div>
+        <input type="file" id="fileKeys" accept=".json" multiple class="hidden">
+      </div>
+      <div id="keyOut"><p class="hint">Ключі ще не згенеровано.</p></div>
+    </div>
+  </section>
+
+  <!-- Підписання -->
+  <section id="sign" class="hidden">
+    <div class="cols">
+      <div>
+        <h2>Підписати документ</h2>
+        <label>Документ</label>
+        <div class="file" id="pickDoc">Обрати файл (будь-який)</div>
+        <input type="file" id="fileDoc" class="hidden">
+        <label>Алгоритм хешування</label>
+        <select id="algo">
+          <option>SHA-256</option><option>SHA-384</option><option>SHA-512</option>
+        </select>
+        <button class="btn" id="btnSign">Підписати</button>
+        <button class="btn alt hidden" id="saveSig">Зберегти підпис (.sig)</button>
+      </div>
+      <div id="signOut"><p class="hint">Згенеруйте ключі на вкладці 1 та оберіть документ.</p></div>
+    </div>
+  </section>
+
+  <!-- Перевірка -->
+  <section id="verify" class="hidden">
+    <div class="cols">
+      <div>
+        <h2>Перевірити підпис</h2>
+        <label>Документ</label>
+        <div class="file" id="pickVDoc">Обрати документ</div>
+        <input type="file" id="fileVDoc" class="hidden">
+        <label>Файл підпису</label>
+        <div class="file" id="pickVSig">Обрати .sig</div>
+        <input type="file" id="fileVSig" accept=".sig,.json" class="hidden">
+        <label>Публічний ключ</label>
+        <div class="file" id="pickVPub">Використовується згенерований ключ · обрати інший</div>
+        <input type="file" id="fileVPub" accept=".json" class="hidden">
+        <button class="btn" id="btnVerify">Перевірити</button>
+      </div>
+      <div id="verifyOut"><p class="hint">Оберіть документ і файл підпису.</p></div>
+    </div>
+  </section>
+
+  <!-- Атаки -->
+  <section id="attack" class="hidden">
+    <h2>Спроби підробки</h2>
+    <p class="hint">Для демонстрацій використовується документ і підпис з вкладки 2.</p>
+    <button class="btn red" id="atkModify">Змінити один символ документа</button>
+    <button class="btn red" id="atkFakeKey">Підписати чужим ключем</button>
+    <button class="btn red" id="atkEditSig">Змінити сам підпис</button>
+    <div id="attackOut"></div>
+  </section>
+</main>
+
+<script>
+// ---------- модульна арифметика на BigInt ----------
+function modPow(base, exp, mod) {
+  let result = 1n;
+  base %= mod;
+  while (exp > 0n) {
+    if (exp & 1n) result = result * base % mod;
+    base = base * base % mod;
+    exp >>= 1n;
+  }
+  return result;
+}
+
+function modInverse(a, m) {
+  let [oldR, r] = [a, m], [oldS, s] = [1n, 0n];
+  while (r !== 0n) {
+    const q = oldR / r;
+    [oldR, r] = [r, oldR - q * r];
+    [oldS, s] = [s, oldS - q * s];
+  }
+  if (oldR !== 1n) return null;
+  return ((oldS % m) + m) % m;
+}
+
+const bytesToHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+const hexToBig = h => BigInt('0x' + h);
+const bigToHex = n => n.toString(16);
+
+async function sha(algo, data) {
+  return new Uint8Array(await crypto.subtle.digest(algo, data));
+}
+
+const SMALL_PRIMES = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97].map(BigInt);
+
+// Тест Міллера – Рабіна з фіксованими основами
+function isProbablePrime(n) {
+  if (n < 2n) return false;
+  for (const p of SMALL_PRIMES) { if (n === p) return true; if (n % p === 0n) return false; }
+  let d = n - 1n, r = 0;
+  while ((d & 1n) === 0n) { d >>= 1n; r++; }
+  for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n, 43n, 47n, 53n]) {
+    let x = modPow(a, d, n);
+    if (x === 1n || x === n - 1n) continue;
+    let composite = true;
+    for (let i = 1; i < r; i++) {
+      x = x * x % n;
+      if (x === n - 1n) { composite = false; break; }
+    }
+    if (composite) return false;
+  }
+  return true;
+}
+
+// Розгортає зерно в число потрібної довжини: SHA-256(зерно || лічильник)
+async function expandSeed(seedHex, label, bits) {
+  const enc = new TextEncoder();
+  let hex = '';
+  for (let i = 0; hex.length * 4 < bits; i++)
+    hex += bytesToHex(await sha('SHA-256', enc.encode(seedHex + ':' + label + ':' + i)));
+  return hexToBig(hex.slice(0, bits / 4));
+}
+
+async function primeFromSeed(seedHex, label, bits) {
+  let p = await expandSeed(seedHex, label, bits);
+  p |= (1n << BigInt(bits - 1)) | (1n << BigInt(bits - 2)) | 1n;   // старші біти і непарність
+  let steps = 0;
+  while (!isProbablePrime(p)) { p += 2n; steps++; }
+  return { p, steps };
+}
+
+const E = 65537n;
+const PRIME_BITS = 512;
+
+// Приватний ключ: hash(ім'я + дата + секретне слово); з нього детерміновано будуються p і q
+async function generateKeys(name, dob, word) {
+  const seed = bytesToHex(await sha('SHA-256', new TextEncoder().encode(name + dob + word)));
+  let attempt = 0, p, q, phi, d, stepsP, stepsQ;
+  do {
+    ({ p, steps: stepsP } = await primeFromSeed(seed, 'p' + attempt, PRIME_BITS));
+    ({ p: q, steps: stepsQ } = await primeFromSeed(seed, 'q' + attempt, PRIME_BITS));
+    phi = (p - 1n) * (q - 1n);
+    d = modInverse(E, phi);
+    attempt++;
+  } while (!d || p === q);
+  const n = p * q;
+  return { seed, p, q, n, e: E, d, stepsP, stepsQ, owner: name };
+}
+
+// Підпис: s = H(m)^d mod n
+async function signDocument(bytes, keys, algo) {
+  const hash = await sha(algo, bytes);
+  const h = hexToBig(bytesToHex(hash));
+  const s = modPow(h, keys.d, keys.n);
+  return { algo, hash: bytesToHex(hash), signature: bigToHex(s), signer: keys.owner };
+}
+
+// Перевірка: s^e mod n має дорівнювати H(m)
+async function verifySignature(bytes, sig, pub) {
+  const actual = bytesToHex(await sha(sig.algo, bytes));
+  let recovered;
+  try { recovered = modPow(hexToBig(sig.signature), BigInt(pub.e), hexToBig(pub.n)); }
+  catch (e) { return { valid: false, actual, recovered: '–' }; }
+  const recHex = bigToHex(recovered).padStart(actual.length, '0');
+  return { valid: recHex === actual, actual, recovered: recHex };
+}
+
+// ---------- інтерфейс ----------
+const $ = id => document.getElementById(id);
+let keys = null, docBytes = null, docName = '', lastSig = null;
+let vDoc = null, vSig = null, vPub = null;
+
+const short = (h, n = 48) => h.length > n * 2 ? h.slice(0, n) + '…' + h.slice(-n) : h;
+const pubOf = k => ({ owner: k.owner, algorithm: 'RSA-1024 (навчальний)', e: k.e.toString(), n: bigToHex(k.n) });
+const privOf = k => ({ owner: k.owner, n: bigToHex(k.n), d: bigToHex(k.d) });
+
+function download(name, obj) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+  a.download = name;
+  a.click();
+}
+
+function pick(zone, input, cb) {
+  zone.onclick = () => input.click();
+  input.onchange = () => input.files.length && cb([...input.files]);
+}
+
+function renderKeys() {
+  const bits = keys.n.toString(2).length;
+  $('keyOut').innerHTML = `
+    <h2>Пара ключів</h2>
+    <div class="kv">
+      <div>Власник</div><div>${keys.owner}</div>
+      <div>Зерно SHA-256</div><div class="hex">${keys.seed || '–'}</div>
+      <div>Розмір модуля n</div><div>${bits} біт</div>
+      <div>Публічна експонента e</div><div>${keys.e}</div>
+    </div>
+    <h3>Публічний ключ (n, e) – можна передавати всім</h3>
+    <div class="hex">n = ${short(bigToHex(keys.n))}</div>
+    <h3>Приватний ключ (d) – зберігається лише у власника</h3>
+    <div class="hex">d = ${short(bigToHex(keys.d))}</div>
+    ${keys.p ? `<h3>Як отримано ключі</h3>
+    <div class="kv">
+      <div>Просте p</div><div class="hex">${short(bigToHex(keys.p), 24)} (+${keys.stepsP} кроків пошуку)</div>
+      <div>Просте q</div><div class="hex">${short(bigToHex(keys.q), 24)} (+${keys.stepsQ} кроків пошуку)</div>
+      <div>Зв'язок ключів</div><div>n = p · q; d = e<sup>−1</sup> mod (p−1)(q−1); перевірка e·d mod φ(n) = ${(keys.e * keys.d % ((keys.p - 1n) * (keys.q - 1n)))}</div>
+    </div>` : ''}`;
+}
+
+$('btnGen').onclick = async () => {
+  $('keyOut').innerHTML = '<p class="busy">Пошук простих чисел…</p>';
+  await new Promise(r => setTimeout(r, 30));
+  const t = performance.now();
+  keys = await generateKeys($('kName').value.trim(), $('kDob').value.trim(), $('kWord').value);
+  renderKeys();
+  $('keyOut').insertAdjacentHTML('beforeend', `<p class="hint">Згенеровано за ${((performance.now() - t) / 1000).toFixed(2)} с</p>`);
+  $('saveKeys').classList.remove('hidden');
+};
+$('savePub').onclick = () => download('public_key.json', pubOf(keys));
+$('savePriv').onclick = () => download('private_key.json', privOf(keys));
+
+pick($('pickKeys'), $('fileKeys'), async files => {
+  let pub = null, priv = null;
+  for (const f of files) {
+    const o = JSON.parse(await f.text());
+    if (o.d) priv = o; else pub = o;
+  }
+  if (!priv) return alert('Потрібен private_key.json');
+  keys = { owner: priv.owner, n: hexToBig(priv.n), d: hexToBig(priv.d), e: pub ? BigInt(pub.e) : E };
+  renderKeys();
+  $('saveKeys').classList.remove('hidden');
+  $('pickKeys').textContent = files.map(f => f.name).join(', ');
+});
+
+pick($('pickDoc'), $('fileDoc'), async ([f]) => {
+  docBytes = new Uint8Array(await f.arrayBuffer());
+  docName = f.name;
+  $('pickDoc').textContent = f.name + ' · ' + f.size + ' байт';
+});
+
+$('btnSign').onclick = async () => {
+  if (!keys) return alert('Спочатку згенеруйте або завантажте ключі');
+  if (!docBytes) return alert('Оберіть документ');
+  lastSig = await signDocument(docBytes, keys, $('algo').value);
+  lastSig.document = docName;
+  $('signOut').innerHTML = `
+    <h2>Документ підписано</h2>
+    <div class="kv">
+      <div>Документ</div><div>${docName} (${docBytes.length} байт)</div>
+      <div>Підписант</div><div>${lastSig.signer}</div>
+      <div>Алгоритм</div><div>${lastSig.algo} + RSA</div>
+    </div>
+    <h3>1. Хеш документа ${lastSig.algo}</h3>
+    <div class="hex">${lastSig.hash}</div>
+    <h3>2. Підпис s = хеш<sup>d</sup> mod n</h3>
+    <div class="hex">${lastSig.signature}</div>
+    <p class="hint">Без приватного ключа d обчислити таке s неможливо, а перевірити його може кожен за допомогою публічного ключа.</p>`;
+  $('saveSig').classList.remove('hidden');
+};
+$('saveSig').onclick = () => download(docName + '.sig', lastSig);
+
+pick($('pickVDoc'), $('fileVDoc'), async ([f]) => { vDoc = { bytes: new Uint8Array(await f.arrayBuffer()), name: f.name }; $('pickVDoc').textContent = f.name; });
+pick($('pickVSig'), $('fileVSig'), async ([f]) => { vSig = JSON.parse(await f.text()); $('pickVSig').textContent = f.name; });
+pick($('pickVPub'), $('fileVPub'), async ([f]) => { vPub = JSON.parse(await f.text()); $('pickVPub').textContent = f.name + ' (' + vPub.owner + ')'; });
+
+function verdictHtml(r, sigInfo, pubInfo) {
+  return `
+    <div class="verdict ${r.valid ? 'ok' : 'bad'}">
+      <div class="mark">${r.valid ? '✓' : '✕'}</div>
+      <div><div class="big">Підпис ${r.valid ? 'ДІЙСНИЙ' : 'ПІДРОБЛЕНИЙ'}</div>
+      <div>${r.valid ? 'Документ не змінювався і підписаний власником ключа' : 'Документ змінено або підпис створено не цим ключем'}</div></div>
+    </div>
+    <table>
+      <tr><th>Що порівнюється</th><th>Значення</th></tr>
+      <tr><td>Хеш поточного документа</td><td class="hex">${r.actual}</td></tr>
+      <tr><td>Хеш, відновлений з підпису (s<sup>e</sup> mod n)</td><td class="hex">${short(r.recovered, 64)}</td></tr>
+      <tr><td>Підписант у файлі підпису</td><td>${sigInfo}</td></tr>
+      <tr><td>Публічний ключ</td><td>${pubInfo}</td></tr>
+    </table>`;
+}
+
+$('btnVerify').onclick = async () => {
+  if (!vDoc || !vSig) return alert('Оберіть документ і файл підпису');
+  const pub = vPub || (keys && pubOf(keys));
+  if (!pub) return alert('Потрібен публічний ключ');
+  const r = await verifySignature(vDoc.bytes, vSig, pub);
+  $('verifyOut').innerHTML = '<h2>Результат перевірки</h2>' + verdictHtml(r, vSig.signer + ', ' + vSig.algo, pub.owner + ', n = ' + pub.n.slice(0, 16) + '…');
+};
+
+function bitDiff(a, b) {
+  let html = '', diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    const x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    diff += x.toString(2).split('1').length - 1;
+    html += x ? '<span class="d">' + b[i] + '</span>' : b[i];
+  }
+  return { html, diff };
+}
+
+$('atkModify').onclick = async () => {
+  if (!lastSig) return alert('Спочатку підпишіть документ на вкладці 2');
+  const changed = docBytes.slice();
+  // змінюємо першу цифру документа (наприклад, у даті), інакше – байт посередині
+  let pos = changed.findIndex(b => b >= 0x30 && b <= 0x39);
+  if (pos < 0) pos = Math.floor(changed.length / 2);
+  const before = changed[pos];
+  changed[pos] = before === 0x39 ? 0x30 : before + 1;
+  const r = await verifySignature(changed, lastSig, pubOf(keys));
+  const bd = bitDiff(lastSig.hash, r.actual);
+  $('attackOut').innerHTML = `
+    <h3>Атака 1. Зміна документа після підписання</h3>
+    <p>У документі змінено один символ (байт ${pos}): «${String.fromCharCode(before)}» замінено на «${String.fromCharCode(changed[pos])}».</p>
+    <table>
+      <tr><td>Хеш оригіналу</td><td class="hex">${lastSig.hash}</td></tr>
+      <tr><td>Хеш зміненого</td><td class="hex diffbits">${bd.html}</td></tr>
+    </table>
+    <p class="hint">Через одну літеру змінилось ${bd.diff} з ${lastSig.hash.length * 4} біт хешу (лавинний ефект).</p>
+    ${verdictHtml(r, lastSig.signer, keys.owner)}`;
+};
+
+$('atkFakeKey').onclick = async () => {
+  if (!lastSig) return alert('Спочатку підпишіть документ на вкладці 2');
+  $('attackOut').innerHTML = '<p class="busy">Зловмисник генерує власні ключі…</p>';
+  const fake = await generateKeys($('kName').value.trim(), $('kDob').value.trim(), 'qwerty');
+  const fakeSig = await signDocument(docBytes, fake, lastSig.algo);
+  fakeSig.signer = lastSig.signer;
+  const r = await verifySignature(docBytes, fakeSig, pubOf(keys));
+  $('attackOut').innerHTML = `
+    <h3>Атака 2. Підпис чужим приватним ключем</h3>
+    <p>Зловмисник знає ім'я та дату народження, але не знає секретного слова. Він підставляє слово «qwerty», отримує інший приватний ключ і підписує той самий документ, вказавши справжнього власника.</p>
+    <table>
+      <tr><td>Справжній підпис</td><td class="hex">${short(lastSig.signature, 40)}</td></tr>
+      <tr><td>Підроблений підпис</td><td class="hex">${short(fakeSig.signature, 40)}</td></tr>
+    </table>
+    ${verdictHtml(r, fakeSig.signer + ' (вказано зловмисником)', keys.owner + ' – справжній ключ')}`;
+};
+
+$('atkEditSig').onclick = async () => {
+  if (!lastSig) return alert('Спочатку підпишіть документ на вкладці 2');
+  const s = lastSig.signature;
+  const last = s.slice(-1);
+  const edited = Object.assign({}, lastSig, { signature: s.slice(0, -1) + (last === 'f' ? 'e' : (parseInt(last, 16) + 1).toString(16)) });
+  const r = await verifySignature(docBytes, edited, pubOf(keys));
+  $('attackOut').innerHTML = `
+    <h3>Атака 3. Зміна самого підпису</h3>
+    <p>В останньому символі підпису змінено одну шістнадцяткову цифру. Після піднесення до степеня e відновлений хеш стає зовсім іншим.</p>
+    ${verdictHtml(r, lastSig.signer, keys.owner)}`;
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['keys', 'sign', 'verify', 'attack'].forEach(t => $(t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+</script>
+</body>
+</html>
