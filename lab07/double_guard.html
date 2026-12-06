@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Подвійний захист – ЛР7</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --navy: #14213d;
+    --ink: #1d2433;
+    --muted: #6b7489;
+    --line: #dde2ee;
+    --orange: #fca311;
+    --teal: #2a9d8f;
+    --red: #d62828;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 22px 40px; display: flex; align-items: center; gap: 18px; }
+  .layers { position: relative; width: 44px; height: 44px; }
+  .layers span { position: absolute; border-radius: 10px; border: 3px solid var(--orange); }
+  .layers span:nth-child(1) { inset: 0; }
+  .layers span:nth-child(2) { inset: 9px; border-color: #fff; }
+  header h1 { margin: 0; font-size: 23px; font-weight: 600; }
+  header .sub { font-size: 13px; opacity: .7; }
+  header .who { margin-left: auto; text-align: right; font-size: 12px; opacity: .75; }
+  nav { display: flex; gap: 6px; padding: 16px 40px 0; }
+  nav button { border: none; background: transparent; padding: 10px 16px; border-radius: 8px 8px 0 0; font: 14px "Segoe UI", Arial, sans-serif; color: var(--muted); cursor: pointer; }
+  nav button.active { background: #fff; color: var(--navy); font-weight: 600; box-shadow: 0 -2px 0 var(--orange) inset; }
+  main { margin: 0 40px 40px; background: #fff; border-radius: 0 12px 12px 12px; padding: 26px 30px; border: 1px solid var(--line); }
+  .hidden { display: none; }
+  .cols { display: grid; grid-template-columns: 380px 1fr; gap: 32px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 5px; text-transform: uppercase; letter-spacing: .5px; }
+  input[type=text] { width: 100%; padding: 9px 11px; border: 1px solid #c8cfdf; border-radius: 8px; font: 14px Consolas, "Courier New", monospace; }
+  .file { border: 2px dashed #c8cfdf; border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .btn { margin-top: 16px; margin-right: 6px; padding: 10px 18px; border: none; border-radius: 8px; background: var(--navy); color: #fff; font: 600 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .btn.orange { background: var(--orange); color: var(--navy); }
+  .btn.ghost { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 5px; }
+  .stage { border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 14px; }
+  .stage h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .stage h3 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--orange); color: var(--navy); display: grid; place-items: center; font-size: 13px; }
+  .stage.done { border-color: var(--teal); }
+  .stage.done h3 .n { background: var(--teal); color: #fff; }
+  .kv { display: grid; grid-template-columns: 190px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .mono { font: 12px Consolas, "Courier New", monospace; word-break: break-all; }
+  .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+  .pics canvas { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  figcaption { font-size: 12px; color: var(--muted); }
+  .ok, .bad, .info { padding: 10px 14px; border-radius: 8px; margin-top: 10px; white-space: pre-wrap; }
+  .ok { background: #e3f4f1; color: #1b6157; }
+  .bad { background: #fbe5e5; color: var(--red); }
+  .info { background: #fff4dc; color: #7a5200; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="layers"><span></span><span></span></div>
+  <div>
+    <h1>Подвійний захист файлів</h1>
+    <div class="sub">Етап 1: шифрування AES-256-GCM · Етап 2: LSB-стеганографія в PNG</div>
+  </div>
+  <div class="who">Захист інформації · ЛР7<br>Водяницька А. Є. · 6.04.122.010.23.1</div>
+</header>
+<nav>
+  <button data-tab="protect" class="active">Захистити файл</button>
+  <button data-tab="restore">Відновити файл</button>
+  <button data-tab="attack">Перевірка стійкості</button>
+</nav>
+<main>
+  <section id="protect">
+    <div class="cols">
+      <div>
+        <label>Особистий файл</label>
+        <div class="file" id="pickSecret">Обрати файл (документ, текст, архів)</div>
+        <input type="file" id="fileSecret" class="hidden">
+        <label>Фото-контейнер</label>
+        <div class="file" id="pickCover">Обрати фото (JPG або PNG)</div>
+        <input type="file" id="fileCover" accept="image/*" class="hidden">
+        <label>Пароль етапу 1</label>
+        <input type="text" id="pass" value="Vodianyt18#Lavanda">
+        <div class="hint">Перші 8 літер прізвища + день народження + секретне слово з ЛР4.</div>
+        <button class="btn orange" id="btnProtect">Захистити</button>
+        <button class="btn ghost hidden" id="btnSave">Зберегти PNG</button>
+      </div>
+      <div id="protectOut">
+        <div class="stage" id="st1"><h3><span class="n">1</span>Шифрування файлу</h3><div class="hint">Очікує на файл і пароль.</div></div>
+        <div class="stage" id="st2"><h3><span class="n">2</span>Приховування в зображенні</h3><div class="hint">Очікує на фото-контейнер.</div></div>
+        <div class="pics" id="pics"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="restore" class="hidden">
+    <div class="cols">
+      <div>
+        <label>Фото із захищеними даними (PNG)</label>
+        <div class="file" id="pickStego">Обрати PNG</div>
+        <input type="file" id="fileStego" accept="image/png" class="hidden">
+        <label>Пароль етапу 1</label>
+        <input type="text" id="pass2" value="Vodianyt18#Lavanda">
+        <button class="btn" id="btnRestore">Відновити файл</button>
+      </div>
+      <div id="restoreOut"><p class="hint">Відновлення виконується у зворотному порядку: спочатку витягування даних із фото, потім розшифрування.</p></div>
+    </div>
+  </section>
+
+  <section id="attack" class="hidden">
+    <p class="hint">Тести використовують фото, захищене на першій вкладці. Перевіряється, що жоден етап окремо не дає доступу до файлу.</p>
+    <button class="btn" id="a1">Знаю метод, але не пароль</button>
+    <button class="btn" id="a2">Знаю пароль, але не метод</button>
+    <button class="btn" id="a3">Підбір пароля за словником</button>
+    <button class="btn" id="a4">Фото переслано як JPEG</button>
+    <div id="attackOut"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const ITER = 150000;
+const MAGIC = [0x56, 0x37];   // «V7»
+const toHex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+const fmt = n => n > 1048576 ? (n / 1048576).toFixed(2) + ' МБ' : n > 1024 ? (n / 1024).toFixed(1) + ' КБ' : n + ' байт';
+
+// ---------- етап 1: AES-256-GCM (з ЛР5) ----------
+async function deriveKey(password, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+// Пакет: сіль 16 | IV 12 | шифротекст. Ім'я файлу шифрується разом із вмістом
+async function encryptFile(bytes, name, password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const nameBytes = enc.encode(name).slice(0, 255);
+  const plain = new Uint8Array(1 + nameBytes.length + bytes.length);
+  plain[0] = nameBytes.length; plain.set(nameBytes, 1); plain.set(bytes, 1 + nameBytes.length);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
+  plain.fill(0);
+  const pkg = new Uint8Array(28 + ct.length);
+  pkg.set(salt); pkg.set(iv, 16); pkg.set(ct, 28);
+  return { pkg, salt, iv, ct };
+}
+
+async function decryptPackage(pkg, password) {
+  const salt = pkg.slice(0, 16), iv = pkg.slice(16, 28);
+  const key = await deriveKey(password, salt);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, pkg.slice(28)));
+  const nl = plain[0];
+  return { name: dec.decode(plain.slice(1, 1 + nl)), data: plain.slice(1 + nl) };
+}
+
+// ---------- етап 2: LSB (з ЛР3) ----------
+function bytesToBits(bytes) {
+  const bits = new Uint8Array(bytes.length * 8);
+  bytes.forEach((b, i) => { for (let k = 0; k < 8; k++) bits[i * 8 + k] = (b >> (7 - k)) & 1; });
+  return bits;
+}
+
+function hideBytes(imageData, payload) {
+  const len = payload.length;
+  const full = new Uint8Array(6 + len);
+  full.set(MAGIC); full.set([(len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255], 2); full.set(payload, 6);
+  const bits = bytesToBits(full);
+  const capacity = imageData.width * imageData.height * 3;
+  if (bits.length > capacity) throw new Error('Фото замале: потрібно ' + bits.length + ' біт, доступно ' + capacity);
+  const out = new ImageData(new Uint8ClampedArray(imageData.data), imageData.width, imageData.height);
+  let k = 0;
+  for (let p = 0; p < out.data.length && k < bits.length; p += 4)
+    for (let c = 0; c < 3 && k < bits.length; c++)
+      out.data[p + c] = (out.data[p + c] & 0xFE) | bits[k++];
+  return { image: out, bits: bits.length, capacity };
+}
+
+function readBytes(imageData, count, offset) {
+  const out = new Uint8Array(count);
+  const d = imageData.data;
+  let bit = 0, start = offset * 8, end = (offset + count) * 8;
+  for (let p = 0; p < d.length && bit < end; p += 4)
+    for (let c = 0; c < 3 && bit < end; c++, bit++)
+      if (bit >= start) out[(bit - start) >> 3] |= (d[p + c] & 1) << (7 - ((bit - start) & 7));
+  return out;
+}
+
+function extractBytes(imageData) {
+  const head = readBytes(imageData, 6, 0);
+  if (head[0] !== MAGIC[0] || head[1] !== MAGIC[1]) return null;
+  const len = ((head[2] << 24) | (head[3] << 16) | (head[4] << 8) | head[5]) >>> 0;
+  if (len * 8 > imageData.width * imageData.height * 3) return null;
+  return readBytes(imageData, len, 6);
+}
+
+// ---------- зображення ----------
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, c.width, c.height);
+      for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+      URL.revokeObjectURL(img.src);
+      res(d);
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+function toCanvas(imageData) {
+  const c = document.createElement('canvas');
+  c.width = imageData.width; c.height = imageData.height;
+  c.getContext('2d').putImageData(imageData, 0, 0);
+  return c;
+}
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- захист ----------
+let secret = null, cover = null, coverName = '', stegoImage = null, stegoBlob = null;
+$('pickSecret').onclick = () => $('fileSecret').click();
+$('fileSecret').onchange = async () => {
+  const f = $('fileSecret').files[0];
+  secret = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
+  $('pickSecret').textContent = f.name + ' · ' + fmt(f.size);
+};
+$('pickCover').onclick = () => $('fileCover').click();
+$('fileCover').onchange = async () => {
+  const f = $('fileCover').files[0];
+  cover = await loadImage(f);
+  coverName = f.name.replace(/\.[^.]+$/, '');
+  $('pickCover').textContent = f.name + ' · ' + cover.width + '×' + cover.height;
+};
+
+$('btnProtect').onclick = async () => {
+  if (!secret || !cover) return alert('Оберіть файл і фото-контейнер');
+  const t0 = performance.now();
+  const e = await encryptFile(secret.bytes, secret.name, $('pass').value);
+  const t1 = performance.now();
+  $('st1').className = 'stage done';
+  $('st1').innerHTML = `<h3><span class="n">1</span>Шифрування файлу – виконано</h3>
+    <div class="kv">
+      <div>Файл</div><div>${secret.name}, ${fmt(secret.bytes.length)}</div>
+      <div>Алгоритм</div><div>AES-256-GCM, ключ PBKDF2-SHA256 (${ITER} ітерацій)</div>
+      <div>Сіль / IV</div><div class="mono">${toHex(e.salt)} / ${toHex(e.iv)}</div>
+      <div>Зашифрований пакет</div><div>${fmt(e.pkg.length)}</div>
+      <div>Початок шифротексту</div><div class="mono">${toHex(e.ct.slice(0, 32))}…</div>
+      <div>Час</div><div>${(t1 - t0).toFixed(0)} мс</div>
+    </div>`;
+  try {
+    const h = hideBytes(cover, e.pkg);
+    stegoImage = h.image;
+    const canvas = toCanvas(stegoImage);
+    stegoBlob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    let changed = 0;
+    for (let i = 0; i < cover.data.length; i += 4)
+      if (cover.data[i] !== stegoImage.data[i] || cover.data[i + 1] !== stegoImage.data[i + 1] || cover.data[i + 2] !== stegoImage.data[i + 2]) changed++;
+    $('st2').className = 'stage done';
+    $('st2').innerHTML = `<h3><span class="n">2</span>Приховування в зображенні – виконано</h3>
+      <div class="kv">
+        <div>Контейнер</div><div>${cover.width}×${cover.height} пікселів</div>
+        <div>Записано</div><div>${h.bits} біт з ${h.capacity} (${(h.bits / h.capacity * 100).toFixed(3)} % місткості)</div>
+        <div>Змінено пікселів</div><div>${changed} (${(changed / (cover.width * cover.height) * 100).toFixed(3)} %)</div>
+        <div>Результат</div><div>${coverName}_protected.png, ${fmt(stegoBlob.size)}</div>
+      </div>`;
+    const pics = $('pics');
+    pics.innerHTML = '';
+    [['Оригінальне фото', toCanvas(cover)], ['Фото з прихованим зашифрованим файлом', canvas]].forEach(([cap, c]) => {
+      const fig = document.createElement('figure'); fig.style.margin = 0;
+      fig.appendChild(c);
+      const fc = document.createElement('figcaption'); fc.textContent = cap; fig.appendChild(fc);
+      pics.appendChild(fig);
+    });
+    $('btnSave').classList.remove('hidden');
+  } catch (err) {
+    $('st2').innerHTML = `<h3><span class="n">2</span>Приховування в зображенні</h3><div class="bad">${err.message}</div>`;
+  }
+  e.pkg.fill(0);   // тимчасові дані в пам'яті затираються
+};
+$('btnSave').onclick = () => download(coverName + '_protected.png', stegoBlob);
+
+// ---------- відновлення ----------
+let stegoIn = null;
+$('pickStego').onclick = () => $('fileStego').click();
+$('fileStego').onchange = async () => {
+  const f = $('fileStego').files[0];
+  stegoIn = await loadImage(f);
+  $('pickStego').textContent = f.name;
+};
+
+$('btnRestore').onclick = async () => {
+  if (!stegoIn) return alert('Оберіть PNG');
+  const pkg = extractBytes(stegoIn);
+  if (!pkg) { $('restoreOut').innerHTML = '<div class="bad">Етап 2: у зображенні не знайдено прихованих даних</div>'; return; }
+  let html = `<div class="stage done"><h3><span class="n">2</span>Витягування з фото</h3><div class="kv"><div>Отримано пакет</div><div>${fmt(pkg.length)}</div><div>Початок</div><div class="mono">${toHex(pkg.slice(28, 60))}…</div></div></div>`;
+  try {
+    const r = await decryptPackage(pkg, $('pass2').value);
+    html += `<div class="stage done"><h3><span class="n">1</span>Розшифрування</h3><div class="kv"><div>Файл</div><div>${r.name}, ${fmt(r.data.length)}</div><div>Цілісність</div><div>тег GCM збігся</div></div></div>`;
+    const isText = r.data.length < 4000 && !r.data.slice(0, 200).some(b => b === 0);
+    if (isText) html += `<div class="ok">${dec.decode(r.data).replace(/</g, '&lt;').slice(0, 1200)}</div>`;
+    html += '<div class="info">Відновлений файл збережено як restored_' + r.name + '</div>';
+    $('restoreOut').innerHTML = html;
+    download('restored_' + r.name, new Blob([r.data]));
+  } catch (e) {
+    $('restoreOut').innerHTML = html + '<div class="bad">Етап 1: розшифрування неможливе – неправильний пароль або дані пошкоджено</div>';
+  }
+};
+
+// ---------- перевірка стійкості ----------
+function needStego() { if (!stegoImage) { alert('Спочатку захистіть файл на першій вкладці'); return false; } return true; }
+
+$('a1').onclick = async () => {
+  if (!needStego()) return;
+  const pkg = extractBytes(stegoImage);
+  const sample = pkg.slice(28, 28 + 96);
+  const printable = [...sample].map(b => b >= 32 && b < 127 ? String.fromCharCode(b) : '·').join('');
+  $('attackOut').innerHTML = `<h3>Атака 1. Відомо, що дані сховано методом LSB, але пароль невідомий</h3>
+    <div class="hint">Навіть ім'я файлу зашифроване, тож зловмисник не знає, що саме захищено.</div>
+    <div class="info">Зловмисник успішно витягнув ${fmt(pkg.length)} з молодших бітів фото, але це шифротекст AES-256:
+${toHex(sample)}
+Як текст: ${printable}</div>
+    <div class="bad">Без пароля етапу 1 вміст файлу прочитати неможливо.</div>`;
+};
+
+$('a2').onclick = async () => {
+  if (!needStego()) return;
+  const raw = new Uint8Array(await stegoBlob.arrayBuffer());
+  let msg;
+  try {
+    await decryptPackage(raw, $('pass').value);
+    msg = '<div class="ok">Розшифровано (неочікувано)</div>';
+  } catch (e) {
+    msg = '<div class="bad">Розшифрування файлу PNG напряму з правильним паролем не вдалося: у файлі немає пакета з сіллю, IV і шифротекстом у відкритому вигляді – він розкиданий по молодших бітах пікселів.</div>';
+  }
+  $('attackOut').innerHTML = `<h3>Атака 2. Відомий пароль, але невідомо, де і як сховано дані</h3>
+    <div class="info">Спроба розшифрувати сам файл ${coverName}_protected.png (${fmt(raw.length)}) правильним паролем.</div>${msg}`;
+};
+
+$('a3').onclick = async () => {
+  if (!needStego()) return;
+  const pkg = extractBytes(stegoImage);
+  const words = ['123456', 'password', 'qwerty', 'anastasiia', 'Anastasiia2006', 'Nastia18102006', 'Vodianytska', 'Vodianytska1810',
+    '18102006', 'nastia', 'Lavanda', 'Vodianyt18', 'Vodianyt18Lavanda', 'Vodianyt18#lavanda', 'hneu2026', 'iloveyou'];
+  const rows = [];
+  const t0 = performance.now();
+  let found = null;
+  for (const w of words) {
+    try { await decryptPackage(pkg, w); found = w; rows.push([w, 'підійшов']); break; }
+    catch (e) { rows.push([w, 'не підійшов']); }
+  }
+  const per = (performance.now() - t0) / rows.length;
+  $('attackOut').innerHTML = `<h3>Атака 3. Підбір пароля за словником особистих даних (дані вже витягнуто з фото)</h3>
+    <table><thead><tr><th>Пароль</th><th>Результат</th></tr></thead><tbody>${rows.map(r => '<tr><td class="mono">' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('')}</tbody></table>
+    <div class="${found ? 'bad' : 'ok'}">${found ? 'Пароль знайдено: ' + found : 'Жоден з ' + rows.length + ' варіантів не підійшов.'} Одна спроба займає ≈${per.toFixed(0)} мс через 150 000 ітерацій PBKDF2, тобто близько ${Math.round(1000 / per)} спроб за секунду на цьому комп'ютері.</div>`;
+};
+
+$('a4').onclick = async () => {
+  if (!needStego()) return;
+  const canvas = toCanvas(stegoImage);
+  const jpg = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+  const back = await loadImage(jpg);
+  const pkg = extractBytes(back);
+  $('attackOut').innerHTML = `<h3>Атака 4. Фото пересилають через месенджер, який перетискає його в JPEG</h3>
+    <div class="info">Розмір PNG: ${fmt(stegoBlob.size)}, після стиснення JPEG (якість 92 %): ${fmt(jpg.size)}</div>
+    <div class="${pkg ? 'ok' : 'bad'}">${pkg ? 'Дані вціліли' : 'Маркер даних зруйновано: стиснення JPEG змінило молодші біти, файл відновити неможливо. Передавати захищене фото потрібно лише як файл PNG (документом, в архіві).'}</div>`;
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['protect', 'restore', 'attack'].forEach(t => $(t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+</script>
+</body>
+</html>
