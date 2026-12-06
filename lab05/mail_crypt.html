@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Шифратор листів – ЛР5</title>
+<style>
+  :root {
+    --bg: #fbf7f2;
+    --panel: #ffffff;
+    --ink: #2a1f1a;
+    --muted: #8a7a70;
+    --line: #eadfd5;
+    --plum: #6b2d5c;
+    --plum-soft: #f3e8f0;
+    --teal: #1f7a6d;
+    --err: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  header { padding: 24px 44px 0; display: flex; align-items: flex-end; gap: 16px; }
+  .env { width: 52px; height: 36px; border: 2px solid var(--plum); border-radius: 4px; position: relative; overflow: hidden; }
+  .env::before { content: ""; position: absolute; left: -2px; right: -2px; top: -20px; height: 36px; border-bottom: 2px solid var(--plum); transform: skewY(0); border-radius: 0 0 50% 50%; }
+  .env::after { content: "🔒"; position: absolute; right: 2px; bottom: 0; font-size: 13px; }
+  header h1 { margin: 0; font-size: 26px; font-weight: 600; color: var(--plum); }
+  header .who { margin-left: auto; text-align: right; font-size: 12px; color: var(--muted); }
+  nav { display: flex; gap: 24px; padding: 14px 44px 0; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: none; padding: 10px 0; font: 15px "Segoe UI", Arial, sans-serif; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.active { color: var(--plum); border-bottom-color: var(--plum); font-weight: 600; }
+  main { padding: 26px 44px 50px; }
+  .hidden { display: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  .panel h2 { margin: 0 0 6px; font-size: 17px; color: var(--plum); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; font-weight: 600; }
+  input[type=text], input[type=password], textarea { width: 100%; padding: 9px 11px; border: 1px solid #dccfc4; border-radius: 8px; font: 14px "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fffdfb; }
+  textarea { min-height: 110px; resize: vertical; }
+  textarea.armor { font: 12px/1.45 Consolas, "Courier New", monospace; min-height: 220px; }
+  .btn { margin-top: 14px; margin-right: 6px; padding: 9px 16px; border-radius: 8px; border: none; background: var(--plum); color: #fff; font: 600 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .btn.ghost { background: #fff; color: var(--plum); border: 1px solid var(--plum); }
+  .btn.teal { background: var(--teal); }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 13px; margin-top: 10px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .mono { font: 12px Consolas, "Courier New", monospace; word-break: break-all; }
+  .ok, .bad { margin-top: 14px; padding: 12px 14px; border-radius: 10px; white-space: pre-wrap; }
+  .ok { background: #e4f3f0; color: #134e46; }
+  .bad { background: #fbe7e5; color: var(--err); }
+  .flow { display: flex; gap: 10px; align-items: stretch; margin: 6px 0 18px; flex-wrap: wrap; }
+  .flow div { flex: 1; min-width: 140px; background: var(--plum-soft); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .flow b { display: block; color: var(--plum); }
+  .file { border: 2px dashed #dccfc4; border-radius: 10px; padding: 12px; text-align: center; color: var(--muted); cursor: pointer; font-size: 13px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="env"></div>
+  <h1>Шифратор електронних листів</h1>
+  <div class="who">Захист інформації · ЛР5<br>Водяницька А. Є. · 6.04.122.010.23.1</div>
+</header>
+<nav>
+  <button data-tab="enc" class="active">Зашифрувати лист</button>
+  <button data-tab="dec">Розшифрувати</button>
+  <button data-tab="files">Вкладення</button>
+  <button data-tab="dh">Обмін ключами</button>
+</nav>
+<main>
+
+  <!-- Шифрування -->
+  <section id="enc">
+    <div class="flow">
+      <div><b>1. Ключ</b>PBKDF2-SHA256, 150 000 ітерацій, із фрази та випадкової солі</div>
+      <div><b>2. Шифрування</b>AES-256-GCM із випадковим вектором IV</div>
+      <div><b>3. Конверт</b>сіль, IV і шифротекст у Base64 – текст, який можна вставити в лист</div>
+      <div><b>4. Цілісність</b>тег GCM виявляє будь-яку зміну шифротексту</div>
+    </div>
+    <div class="two">
+      <div class="panel">
+        <h2>Лист</h2>
+        <label>Кому</label>
+        <input type="text" id="to" value="anastasiia.vodianytska@hneu.net">
+        <label>Тема (не шифрується)</label>
+        <input type="text" id="subject" value="ЛР5 – зашифроване повідомлення">
+        <label>Текст повідомлення</label>
+        <textarea id="plain">Привіт! Зустрічаємося в понеділок о 10:00 біля головного корпусу ХНЕУ. Візьми, будь ласка, флешку з лабораторними.</textarea>
+        <label>Ключова фраза (з персональних даних)</label>
+        <input type="text" id="pass" value="AnastasiiaVodianytska2006">
+        <div class="hint">Ім'я + прізвище + рік народження. Отримувач має знати ту саму фразу.</div>
+        <button class="btn" id="btnEnc">Зашифрувати</button>
+      </div>
+      <div class="panel">
+        <h2>Зашифрований лист</h2>
+        <textarea id="armorOut" class="armor" readonly placeholder="Тут з'явиться зашифрований текст"></textarea>
+        <div class="kv" id="encInfo"></div>
+        <button class="btn ghost" id="btnCopy">Копіювати</button>
+        <button class="btn teal" id="btnMail">Відкрити в поштовому клієнті</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Розшифрування -->
+  <section id="dec" class="hidden">
+    <div class="two">
+      <div class="panel">
+        <h2>Отриманий лист</h2>
+        <label>Вставте зашифрований текст разом з рядками BEGIN і END</label>
+        <textarea id="armorIn" class="armor"></textarea>
+        <label>Ключова фраза</label>
+        <input type="text" id="pass2" value="AnastasiiaVodianytska2006">
+        <button class="btn" id="btnDec">Розшифрувати</button>
+        <button class="btn ghost" id="btnTamper">Пошкодити один символ</button>
+      </div>
+      <div class="panel">
+        <h2>Результат</h2>
+        <div id="decOut"><p class="hint">Вставте текст листа і натисніть «Розшифрувати».</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Вкладення -->
+  <section id="files" class="hidden">
+    <div class="two">
+      <div class="panel">
+        <h2>Зашифрувати вкладення</h2>
+        <div class="file" id="pickEnc">Обрати файл</div>
+        <input type="file" id="fileEnc" class="hidden">
+        <label>Ключова фраза</label>
+        <input type="text" id="passF" value="AnastasiiaVodianytska2006">
+        <button class="btn" id="btnEncFile">Зашифрувати і зберегти .va</button>
+        <div id="encFileOut"></div>
+      </div>
+      <div class="panel">
+        <h2>Розшифрувати вкладення</h2>
+        <div class="file" id="pickDec">Обрати файл .va</div>
+        <input type="file" id="fileDec" accept=".va" class="hidden">
+        <label>Ключова фраза</label>
+        <input type="text" id="passF2" value="AnastasiiaVodianytska2006">
+        <button class="btn" id="btnDecFile">Розшифрувати і зберегти</button>
+        <div id="decFileOut"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Обмін ключами -->
+  <section id="dh" class="hidden">
+    <p class="hint">Щоб не передавати спільну фразу, сторони можуть домовитися про ключ за алгоритмом Діффі – Геллмана на еліптичній кривій P-256: кожен надсилає лише свій публічний ключ.</p>
+    <div class="two">
+      <div class="panel">
+        <h2>Анастасія</h2>
+        <button class="btn" id="genA">Згенерувати пару ключів</button>
+        <label>Публічний ключ (надсилається поштою)</label>
+        <textarea id="pubA" class="armor" style="min-height:90px" readonly></textarea>
+        <div class="kv" id="sharedA"></div>
+      </div>
+      <div class="panel">
+        <h2>Одногрупник</h2>
+        <button class="btn" id="genB">Згенерувати пару ключів</button>
+        <label>Публічний ключ (надсилається поштою)</label>
+        <textarea id="pubB" class="armor" style="min-height:90px" readonly></textarea>
+        <div class="kv" id="sharedB"></div>
+      </div>
+    </div>
+    <button class="btn teal" id="btnDerive">Обчислити спільний ключ на обох сторонах</button>
+    <div id="dhOut"></div>
+  </section>
+</main>
+
+<script>
+const ITER = 150000;
+const enc = new TextEncoder(), dec = new TextDecoder();
+const $ = id => document.getElementById(id);
+
+const toB64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const fromB64 = s => Uint8Array.from(atob(s.replace(/\s+/g, '')), c => c.charCodeAt(0));
+const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const wrap = (s, n = 64) => s.match(new RegExp('.{1,' + n + '}', 'g')).join('\n');
+
+// Ключ AES-256 з ключової фрази: PBKDF2-SHA256 із сіллю
+async function deriveKey(passphrase, salt) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER },
+    base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+
+async function encryptBytes(bytes, passphrase) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(passphrase, salt);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+  return { salt, iv, ct: new Uint8Array(ct), keyHex: toHex(await crypto.subtle.exportKey('raw', key)) };
+}
+
+async function decryptBytes(ct, passphrase, salt, iv) {
+  const key = await deriveKey(passphrase, salt);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct));
+}
+
+// «Конверт»: текстовий формат, придатний для тіла листа
+function armor(r) {
+  return '-----BEGIN VA ENCRYPTED MESSAGE-----\n' +
+    'Mode: AES-256-GCM, PBKDF2-SHA256 ' + ITER + '\n' +
+    'Salt: ' + toB64(r.salt) + '\n' +
+    'IV: ' + toB64(r.iv) + '\n\n' +
+    wrap(toB64(r.ct)) + '\n' +
+    '-----END VA ENCRYPTED MESSAGE-----';
+}
+
+function dearmor(text) {
+  const m = text.match(/-----BEGIN VA ENCRYPTED MESSAGE-----([\s\S]*?)-----END VA ENCRYPTED MESSAGE-----/);
+  if (!m) throw new Error('Не знайдено блок BEGIN/END VA ENCRYPTED MESSAGE');
+  const body = m[1].trim();
+  const salt = body.match(/Salt:\s*(\S+)/), iv = body.match(/IV:\s*(\S+)/);
+  if (!salt || !iv) throw new Error('У заголовку немає Salt або IV');
+  const data = body.split(/\n\s*\n/).slice(1).join('');
+  return { salt: fromB64(salt[1]), iv: fromB64(iv[1]), ct: fromB64(data) };
+}
+
+// ---------- шифрування листа ----------
+$('btnEnc').onclick = async () => {
+  const pt = enc.encode($('plain').value);
+  const t = performance.now();
+  const r = await encryptBytes(pt, $('pass').value);
+  $('armorOut').value = armor(r);
+  $('encInfo').innerHTML = `
+    <div>Відкритий текст</div><div>${$('plain').value.length} символів, ${pt.length} байт UTF-8</div>
+    <div>Шифротекст</div><div>${r.ct.length} байт (${r.ct.length - 16} даних + 16 тег GCM)</div>
+    <div>Сіль</div><div class="mono">${toHex(r.salt)}</div>
+    <div>IV</div><div class="mono">${toHex(r.iv)}</div>
+    <div>Ключ AES-256</div><div class="mono">${r.keyHex}</div>
+    <div>Час</div><div>${(performance.now() - t).toFixed(0)} мс (з них більшість – PBKDF2)</div>`;
+};
+
+$('btnCopy').onclick = () => navigator.clipboard.writeText($('armorOut').value);
+
+$('btnMail').onclick = () => {
+  if (!$('armorOut').value) return alert('Спочатку зашифруйте повідомлення');
+  location.href = 'mailto:' + encodeURIComponent($('to').value) + '?subject=' + encodeURIComponent($('subject').value) + '&body=' + encodeURIComponent($('armorOut').value);
+};
+
+// ---------- розшифрування ----------
+$('btnDec').onclick = async () => {
+  try {
+    const { salt, iv, ct } = dearmor($('armorIn').value);
+    const pt = await decryptBytes(ct, $('pass2').value, salt, iv);
+    $('decOut').innerHTML = `<div class="ok">${dec.decode(pt).replace(/</g, '&lt;')}</div>
+      <div class="kv"><div>Перевірка цілісності</div><div>тег GCM збігся – лист не змінювався</div>
+      <div>Сіль</div><div class="mono">${toHex(salt)}</div><div>IV</div><div class="mono">${toHex(iv)}</div></div>`;
+  } catch (e) {
+    const msg = e.name === 'OperationError'
+      ? 'Розшифрування неможливе: неправильна ключова фраза або шифротекст змінено (тег GCM не збігся).'
+      : e.message;
+    $('decOut').innerHTML = `<div class="bad">${msg}</div>`;
+  }
+};
+
+$('btnTamper').onclick = () => {
+  const t = $('armorIn').value;
+  const lines = t.split('\n');
+  const i = lines.findIndex((l, k) => k > 4 && /^[A-Za-z0-9+/]{20,}/.test(l));
+  if (i < 0) return alert('Спочатку вставте зашифрований текст');
+  const ch = lines[i][10];
+  lines[i] = lines[i].slice(0, 10) + (ch === 'A' ? 'B' : 'A') + lines[i].slice(11);
+  $('armorIn').value = lines.join('\n');
+  $('decOut').innerHTML = `<p class="hint">Символ «${ch}» у рядку ${i + 1} замінено на «${ch === 'A' ? 'B' : 'A'}». Натисніть «Розшифрувати».</p>`;
+};
+
+// ---------- вкладення ----------
+let encFile = null, decFile = null;
+$('pickEnc').onclick = () => $('fileEnc').click();
+$('fileEnc').onchange = () => { encFile = $('fileEnc').files[0]; $('pickEnc').textContent = encFile.name + ' · ' + encFile.size + ' байт'; };
+$('pickDec').onclick = () => $('fileDec').click();
+$('fileDec').onchange = () => { decFile = $('fileDec').files[0]; $('pickDec').textContent = decFile.name; };
+
+function save(name, data) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data]));
+  a.download = name;
+  a.click();
+}
+
+$('btnEncFile').onclick = async () => {
+  if (!encFile) return alert('Оберіть файл');
+  const bytes = new Uint8Array(await encFile.arrayBuffer());
+  const r = await encryptBytes(bytes, $('passF').value);
+  // формат .va: 2 байти маркера, сіль 16, IV 12, довжина імені 1, ім'я, шифротекст
+  const name = enc.encode(encFile.name);
+  const out = new Uint8Array(2 + 16 + 12 + 1 + name.length + r.ct.length);
+  out.set([0x56, 0x41]); out.set(r.salt, 2); out.set(r.iv, 18); out[30] = name.length;
+  out.set(name, 31); out.set(r.ct, 31 + name.length);
+  save(encFile.name + '.va', out);
+  $('encFileOut').innerHTML = `<div class="ok">Файл ${encFile.name} (${bytes.length} байт) зашифровано: ${out.length} байт.</div>`;
+};
+
+$('btnDecFile').onclick = async () => {
+  if (!decFile) return alert('Оберіть файл .va');
+  const b = new Uint8Array(await decFile.arrayBuffer());
+  try {
+    if (b[0] !== 0x56 || b[1] !== 0x41) throw new Error('Це не файл формату .va');
+    const salt = b.slice(2, 18), iv = b.slice(18, 30), nl = b[30];
+    const name = dec.decode(b.slice(31, 31 + nl));
+    const pt = await decryptBytes(b.slice(31 + nl), $('passF2').value, salt, iv);
+    save('decrypted_' + name, pt);
+    $('decFileOut').innerHTML = `<div class="ok">Відновлено файл ${name} (${pt.length} байт).</div>`;
+  } catch (e) {
+    $('decFileOut').innerHTML = `<div class="bad">${e.name === 'OperationError' ? 'Неправильна фраза або файл пошкоджено' : e.message}</div>`;
+  }
+};
+
+// ---------- ECDH ----------
+let pairA = null, pairB = null;
+async function genPair(target) {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const raw = await crypto.subtle.exportKey('raw', pair.publicKey);
+  $(target).value = wrap(toB64(raw), 44);
+  return pair;
+}
+$('genA').onclick = async () => { pairA = await genPair('pubA'); };
+$('genB').onclick = async () => { pairB = await genPair('pubB'); };
+
+async function shared(myPriv, otherPubB64) {
+  const otherPub = await crypto.subtle.importKey('raw', fromB64(otherPubB64), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: otherPub }, myPriv, 256);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', bits));
+}
+
+$('btnDerive').onclick = async () => {
+  if (!pairA || !pairB) return alert('Згенеруйте ключі обох сторін');
+  const kA = await shared(pairA.privateKey, $('pubB').value);
+  const kB = await shared(pairB.privateKey, $('pubA').value);
+  $('sharedA').innerHTML = `<div>Спільний ключ</div><div class="mono">${toHex(kA)}</div>`;
+  $('sharedB').innerHTML = `<div>Спільний ключ</div><div class="mono">${toHex(kB)}</div>`;
+  const same = toHex(kA) === toHex(kB);
+  // перевірка: Анастасія шифрує спільним ключем, одногрупник розшифровує своїм
+  const keyA = await crypto.subtle.importKey('raw', kA, 'AES-GCM', false, ['encrypt']);
+  const keyB = await crypto.subtle.importKey('raw', kB, 'AES-GCM', false, ['decrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keyA, enc.encode($('plain').value));
+  const pt = dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, keyB, ct));
+  $('dhOut').innerHTML = `<div class="${same ? 'ok' : 'bad'}">${same ? 'Ключі збіглися, хоча приватні ключі сторони одна одній не передавали.' : 'Ключі різні'}
+Перевірка: Анастасія зашифрувала лист своїм спільним ключем (${ct.byteLength} байт), одногрупник розшифрував своїм:
+«${pt}»</div>`;
+};
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['enc', 'dec', 'files', 'dh'].forEach(t => $(t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+</script>
+</body>
+</html>
