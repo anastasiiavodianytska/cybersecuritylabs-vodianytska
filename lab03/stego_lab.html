@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>LSB-стеганографія – ЛР3</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --ink: #10231c;
+    --muted: #6b7c75;
+    --line: #dfe7e3;
+    --accent: #0f6e4f;
+    --accent-soft: #e6f2ed;
+    --hot: #d1495b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", Arial, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 22px 36px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 24px; font-weight: 600; }
+  header .bits { font: 13px Consolas, "Courier New", monospace; color: var(--accent); letter-spacing: 2px; }
+  header .who { margin-left: auto; font-size: 12px; color: var(--muted); text-align: right; }
+  nav { display: flex; gap: 4px; padding: 0 36px; border-bottom: 1px solid var(--line); }
+  nav button { border: none; background: none; padding: 12px 16px; font: 14px "Segoe UI", Arial, sans-serif; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  main { padding: 24px 36px 40px; }
+  .hidden { display: none; }
+  .grid { display: grid; grid-template-columns: 380px 1fr; gap: 32px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 5px; text-transform: uppercase; letter-spacing: .6px; }
+  input[type=text], textarea { width: 100%; padding: 9px 10px; border: 1px solid #b9c9c2; border-radius: 6px; font: 14px Consolas, "Courier New", monospace; color: var(--ink); }
+  textarea { height: 90px; resize: vertical; }
+  .chk { display: flex; gap: 14px; font-size: 14px; }
+  .chk label { display: inline; text-transform: none; font-weight: normal; color: var(--ink); margin: 0; letter-spacing: 0; }
+  button.main { margin-top: 18px; padding: 10px 18px; border: none; border-radius: 6px; background: var(--accent); color: #fff; font: 600 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  button.sec { margin-top: 18px; padding: 10px 18px; border: 1px solid var(--accent); border-radius: 6px; background: #fff; color: var(--accent); font: 600 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+  .drop { border: 2px dashed #b9c9c2; border-radius: 8px; padding: 16px; text-align: center; color: var(--muted); cursor: pointer; font-size: 13px; }
+  .info { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pics figure { margin: 0; }
+  .pics canvas, .pics img { width: 100%; border: 1px solid var(--line); border-radius: 6px; image-rendering: auto; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  h2 { font-size: 16px; margin: 26px 0 10px; color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.m, .mono { font-family: Consolas, "Courier New", monospace; }
+  .flip { color: var(--hot); font-weight: bold; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 6px; }
+  .stat { background: var(--accent-soft); border-radius: 8px; padding: 12px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .result { margin-top: 14px; padding: 14px; border-radius: 8px; background: var(--accent-soft); font: 15px Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-word; }
+  .result.err { background: #fbe9eb; color: var(--hot); }
+  .bitline { font: 13px Consolas, "Courier New", monospace; word-break: break-all; background: #f6f9f8; padding: 8px 10px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LSB-стеганографія</h1>
+  <span class="bits">0101 0011 0111 0100</span>
+  <div class="who">Захист інформації · ЛР3<br>Водяницька А. Є. · 6.04.122.010.23.1</div>
+</header>
+<nav>
+  <button data-tab="hide" class="active">Приховати</button>
+  <button data-tab="extract">Витягти</button>
+  <button data-tab="detect">Детектор</button>
+</nav>
+
+<main>
+  <!-- Приховування -->
+  <section id="hide">
+    <div class="grid">
+      <div>
+        <label>1. Зображення-контейнер</label>
+        <div class="drop" id="dropHide">Натисніть, щоб обрати фото (PNG, JPG)</div>
+        <input type="file" id="fileHide" accept="image/*" class="hidden">
+        <div class="info" id="capInfo"></div>
+
+        <label>2. Повідомлення</label>
+        <textarea id="msg">Водяницька Анастасія Євгенівна, 18.10.2006</textarea>
+        <div class="info" id="msgInfo"></div>
+
+        <label>3. Канали для запису</label>
+        <div class="chk">
+          <label><input type="checkbox" id="chR" checked> R</label>
+          <label><input type="checkbox" id="chG" checked> G</label>
+          <label><input type="checkbox" id="chB" checked> B</label>
+        </div>
+
+        <label>4. Ключ шифрування (порожньо – без шифрування)</label>
+        <input type="text" id="keyHide" value="Vodianyt18">
+        <div class="info">Ключ: перші 8 літер прізвища + день народження</div>
+
+        <button class="main" id="btnHide">Приховати повідомлення</button>
+        <button class="sec hidden" id="btnSave">Зберегти PNG</button>
+      </div>
+
+      <div>
+        <div class="pics">
+          <figure><canvas id="cvOrig"></canvas><figcaption>Оригінал</figcaption></figure>
+          <figure><canvas id="cvStego"></canvas><figcaption>Стегоконтейнер</figcaption></figure>
+        </div>
+
+        <div id="analysis" class="hidden">
+          <h2>Покроковий алгоритм</h2>
+          <div id="steps"></div>
+
+          <h2>Аналіз змін</h2>
+          <div class="stats" id="stats"></div>
+          <table style="margin-top:12px">
+            <thead><tr><th>Канал</th><th>Записано бітів</th><th>Змінено значень</th><th>Частка змінених пікселів</th></tr></thead>
+            <tbody id="chanTable"></tbody>
+          </table>
+
+          <h2>Карта відмінностей</h2>
+          <div class="pics">
+            <figure><canvas id="cvDiff"></canvas><figcaption>Білим – пікселі, у яких змінився хоча б один молодший біт</figcaption></figure>
+            <figure><canvas id="cvZoom"></canvas><figcaption>Лівий верхній кут стегоконтейнера, збільшений у 18 разів: позначено пікселі зі зміненими бітами. Кольори сусідніх клітинок однакові на око</figcaption></figure>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Витягування -->
+  <section id="extract" class="hidden">
+    <div class="grid">
+      <div>
+        <label>Стегоконтейнер (PNG)</label>
+        <div class="drop" id="dropExt">Натисніть, щоб обрати зображення</div>
+        <input type="file" id="fileExt" accept="image/*" class="hidden">
+        <label>Ключ шифрування</label>
+        <input type="text" id="keyExt" value="Vodianyt18">
+        <button class="main" id="btnExt">Витягти повідомлення</button>
+      </div>
+      <div>
+        <div class="pics"><figure><canvas id="cvExt"></canvas><figcaption id="extCap"></figcaption></figure></div>
+        <div id="extResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Детектор -->
+  <section id="detect" class="hidden">
+    <div class="grid">
+      <div>
+        <label>Зображення для перевірки</label>
+        <div class="drop" id="dropDet">Натисніть, щоб обрати зображення</div>
+        <input type="file" id="fileDet" accept="image/*" class="hidden">
+        <div class="info">Детектор показує площину молодших бітів, рахує частку одиниць у кожному каналі і шукає маркер цієї програми.</div>
+        <div id="detResult"></div>
+      </div>
+      <div>
+        <div class="pics">
+          <figure><canvas id="cvDet"></canvas><figcaption>Зображення</figcaption></figure>
+          <figure><canvas id="cvLsb"></canvas><figcaption>Площина молодших бітів (R, G, B)</figcaption></figure>
+        </div>
+        <table style="margin-top:14px">
+          <thead><tr><th>Канал</th><th>Частка одиниць у LSB</th><th>Сусідні LSB однакові</th></tr></thead>
+          <tbody id="detTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// Формат прихованих даних: маркер "VA" (2 байти), прапорець шифрування (1 байт),
+// довжина повідомлення (4 байти, big-endian), далі байти повідомлення
+const MAGIC = [0x56, 0x41];
+const HEADER_LEN = 7;
+const CHANNELS = ['R', 'G', 'B'];
+
+const $ = id => document.getElementById(id);
+let origData = null, stegoData = null, origFile = null, stegoBlob = null;
+
+// ---------- перетворення ----------
+function bytesToBits(bytes) {
+  const bits = [];
+  for (const b of bytes)
+    for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1);
+  return bits;
+}
+
+function bitsToBytes(bits) {
+  const out = new Uint8Array(Math.floor(bits.length / 8));
+  for (let i = 0; i < out.length; i++) {
+    let v = 0;
+    for (let j = 0; j < 8; j++) v = (v << 1) | bits[i * 8 + j];
+    out[i] = v;
+  }
+  return out;
+}
+
+// Ключовий потік: SHA-256(ключ + номер блоку), блоки склеюються до потрібної довжини
+async function keystream(key, length) {
+  const enc = new TextEncoder();
+  const out = new Uint8Array(length);
+  let pos = 0, counter = 0;
+  while (pos < length) {
+    const block = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(key + ':' + counter)));
+    for (let i = 0; i < block.length && pos < length; i++) out[pos++] = block[i];
+    counter++;
+  }
+  return out;
+}
+
+async function xorWithKey(bytes, key) {
+  const ks = await keystream(key, bytes.length);
+  return bytes.map((b, i) => b ^ ks[i]);
+}
+
+function capacityBits(imageData, mask) {
+  return imageData.width * imageData.height * mask.length;
+}
+
+// ---------- основні функції ----------
+async function hide_message(imageData, text, mask, key) {
+  let payload = new TextEncoder().encode(text);
+  if (key) payload = await xorWithKey(payload, key);
+  const len = payload.length;
+  const header = [...MAGIC, key ? 1 : 0, (len >>> 24) & 255, (len >>> 16) & 255, (len >>> 8) & 255, len & 255];
+  const bits = bytesToBits([...header, ...payload]);
+  if (bits.length > capacityBits(imageData, mask))
+    throw new Error('Повідомлення не вміщується: потрібно ' + bits.length + ' біт, доступно ' + capacityBits(imageData, mask));
+
+  const out = new ImageData(new Uint8ClampedArray(imageData.data), imageData.width, imageData.height);
+  const d = out.data;
+  let k = 0;
+  for (let p = 0; p < d.length && k < bits.length; p += 4)
+    for (const c of mask) {
+      if (k >= bits.length) break;
+      d[p + c] = (d[p + c] & 0xFE) | bits[k++];   // замінюємо молодший біт
+    }
+  return { image: out, bitsUsed: bits.length, pixelsUsed: Math.ceil(bits.length / mask.length) };
+}
+
+function readBits(imageData, mask, count, startBit) {
+  const d = imageData.data, bits = [];
+  let k = 0;
+  for (let p = 0; p < d.length && bits.length < count; p += 4)
+    for (const c of mask) {
+      if (k++ < startBit) continue;
+      if (bits.length >= count) break;
+      bits.push(d[p + c] & 1);
+    }
+  return bits;
+}
+
+const MASKS = [[0, 1, 2], [0], [1], [2], [0, 1], [0, 2], [1, 2]];
+
+async function extract_message(imageData, key) {
+  for (const mask of MASKS) {
+    const header = bitsToBytes(readBits(imageData, mask, HEADER_LEN * 8, 0));
+    if (header[0] !== MAGIC[0] || header[1] !== MAGIC[1]) continue;
+    const encrypted = header[2] === 1;
+    const len = ((header[3] << 24) | (header[4] << 16) | (header[5] << 8) | header[6]) >>> 0;
+    if (len * 8 > capacityBits(imageData, mask)) continue;
+    let payload = bitsToBytes(readBits(imageData, mask, len * 8, HEADER_LEN * 8));
+    if (encrypted) {
+      if (!key) return { ok: false, mask, error: 'Повідомлення зашифроване, потрібен ключ' };
+      payload = await xorWithKey(payload, key);
+    }
+    const text = new TextDecoder('utf-8', { fatal: true });
+    try {
+      return { ok: true, mask, encrypted, text: text.decode(payload), length: len };
+    } catch (e) {
+      return { ok: false, mask, error: 'Маркер знайдено, але розшифрування дало некоректний текст: неправильний ключ' };
+    }
+  }
+  return { ok: false, error: 'Маркер прихованого повідомлення не знайдено' };
+}
+
+// ---------- робота із зображеннями ----------
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height);
+        // прозорість прибираємо: браузер змінює RGB напівпрозорих пікселів
+        for (let i = 3; i < data.data.length; i += 4) data.data[i] = 255;
+        resolve(data);
+      };
+      img.onerror = reject;
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+function drawTo(canvas, imageData) {
+  canvas.width = imageData.width; canvas.height = imageData.height;
+  canvas.getContext('2d').putImageData(imageData, 0, 0);
+}
+
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(2) + ' МБ' : (b / 1024).toFixed(1) + ' КБ';
+const bin8 = v => v.toString(2).padStart(8, '0');
+const getMask = () => [$('chR'), $('chG'), $('chB')].map((e, i) => e.checked ? i : -1).filter(i => i >= 0);
+
+function updateInfo() {
+  const bytes = new TextEncoder().encode($('msg').value).length;
+  $('msgInfo').textContent = $('msg').value.length + ' символів = ' + bytes + ' байт UTF-8 = ' + (bytes + HEADER_LEN) * 8 + ' біт разом із заголовком';
+  if (origData) {
+    const cap = capacityBits(origData, getMask());
+    $('capInfo').textContent = origData.width + '×' + origData.height + ' пікс., ' + fmtSize(origFile.size) + ' · місткість ' + Math.floor(cap / 8 - HEADER_LEN) + ' байт';
+  }
+}
+
+// ---------- аналіз ----------
+function renderSteps(text, key, mask) {
+  const sample = [...text].slice(0, 3).join('');
+  const bytes = new TextEncoder().encode(sample);
+  let html = '<p>1. Текст перетворюється на байти UTF-8 (кирилична літера займає 2 байти), байти – на біти. Перші символи «' + sample + '»:</p>';
+  html += '<div class="bitline">' + [...bytes].map(b => '0x' + b.toString(16).toUpperCase().padStart(2, '0') + ' = ' + bin8(b)).join('<br>') + '</div>';
+  html += '<p>2. Перед повідомленням записується заголовок: маркер «VA», прапорець шифрування і довжина. ' + (key ? 'Байти повідомлення попередньо шифруються XOR із ключовим потоком SHA-256.' : 'Шифрування вимкнене.') + '</p>';
+  html += '<p>3. Біти по черзі записуються в молодший біт каналів ' + mask.map(c => CHANNELS[c]).join(', ') + ' кожного пікселя. Перші пікселі до і після запису:</p>';
+  html += '<table><thead><tr><th>Піксель</th><th>Канал</th><th>Було</th><th>Стало</th><th>Значення</th></tr></thead><tbody>';
+  for (let p = 0; p < 4; p++)
+    for (const c of mask) {
+      const i = p * 4 + c, a = origData.data[i], b = stegoData.data[i];
+      const bb = bin8(b);
+      html += '<tr><td>' + p + '</td><td>' + CHANNELS[c] + '</td><td class="m">' + bin8(a) + '</td><td class="m">' + bb.slice(0, 7) + '<span class="' + (a !== b ? 'flip' : '') + '">' + bb[7] + '</span></td><td>' + a + ' → ' + b + '</td></tr>';
+    }
+  html += '</tbody></table><p>4. Зміна молодшого біта змінює яскравість каналу не більше ніж на 1 зі 255, тобто менше ніж на 0,4 %, що око не помічає.</p>';
+  $('steps').innerHTML = html;
+}
+
+function renderAnalysis(res, mask) {
+  const a = origData.data, b = stegoData.data, n = origData.width * origData.height;
+  const changedPerCh = [0, 0, 0], writtenPerCh = [0, 0, 0];
+  let changedPixels = 0, mse = 0;
+  for (let p = 0; p < n; p++) {
+    let ch = false;
+    for (let c = 0; c < 3; c++) {
+      const diff = a[p * 4 + c] - b[p * 4 + c];
+      if (diff) { changedPerCh[c]++; ch = true; }
+      mse += diff * diff;
+    }
+    if (ch) changedPixels++;
+  }
+  mask.forEach((c, idx) => { writtenPerCh[c] = Math.floor(res.bitsUsed / mask.length) + (idx < res.bitsUsed % mask.length ? 1 : 0); });
+  mse /= n * 3;
+  const psnr = mse ? (10 * Math.log10(255 * 255 / mse)).toFixed(1) + ' дБ' : '∞';
+  $('stats').innerHTML = [
+    [res.bitsUsed, 'біт приховано'],
+    [changedPixels + ' / ' + n, 'пікселів змінено'],
+    [(changedPixels / n * 100).toFixed(4) + ' %', 'частка змінених пікселів'],
+    [psnr, 'PSNR (вище 50 дБ – непомітно)'],
+  ].map(s => '<div class="stat"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>').join('') +
+  '<div class="stat"><b>' + fmtSize(origFile.size) + '</b><span>розмір оригіналу</span></div>' +
+  '<div class="stat"><b>' + fmtSize(stegoBlob.size) + '</b><span>розмір стегоконтейнера (PNG)</span></div>' +
+  '<div class="stat"><b>±1</b><span>максимальна зміна значення каналу</span></div>' +
+  '<div class="stat"><b>' + res.pixelsUsed + '</b><span>пікселів задіяно під дані</span></div>';
+  $('chanTable').innerHTML = [0, 1, 2].map(c => '<tr><td>' + CHANNELS[c] + '</td><td>' + writtenPerCh[c] + '</td><td>' + changedPerCh[c] + '</td><td>' + (changedPerCh[c] / n * 100).toFixed(4) + ' %</td></tr>').join('');
+
+  // карта відмінностей: білі точки на місці змінених пікселів, збільшені для наочності
+  const w = origData.width, h = origData.height;
+  const diffImg = new ImageData(w, h);
+  for (let p = 0; p < n; p++) {
+    const ch = a[p * 4] !== b[p * 4] || a[p * 4 + 1] !== b[p * 4 + 1] || a[p * 4 + 2] !== b[p * 4 + 2];
+    diffImg.data[p * 4 + 3] = 255;
+    if (ch) {
+      const x = p % w, y = Math.floor(p / w);
+      const r = Math.max(2, Math.round(w / 120));
+      for (let dy = 0; dy < r; dy++) for (let dx = 0; dx < r; dx++) {
+        const q = ((y + dy) * w + (x + dx)) * 4;
+        if (q < diffImg.data.length) { diffImg.data[q] = 255; diffImg.data[q + 1] = 255; diffImg.data[q + 2] = 255; }
+      }
+    }
+  }
+  drawTo($('cvDiff'), diffImg);
+
+  // збільшена ділянка, з якої починається запис: змінені пікселі обведено
+  const zoom = $('cvZoom'), ZW = Math.min(40, w), ZH = Math.min(8, h), Z = 18;
+  zoom.width = ZW * Z; zoom.height = ZH * Z;
+  const zc = zoom.getContext('2d');
+  for (let y = 0; y < ZH; y++) for (let x = 0; x < ZW; x++) {
+    const i = (y * w + x) * 4;
+    zc.fillStyle = 'rgb(' + b[i] + ',' + b[i + 1] + ',' + b[i + 2] + ')';
+    zc.fillRect(x * Z, y * Z, Z, Z);
+    if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) {
+      zc.strokeStyle = '#ffffff'; zc.lineWidth = 2;
+      zc.strokeRect(x * Z + 2, y * Z + 2, Z - 4, Z - 4);
+      zc.fillStyle = '#d1495b';
+      zc.fillRect(x * Z + Z / 2 - 2, y * Z + Z / 2 - 2, 4, 4);
+    }
+  }
+}
+
+// ---------- обробники ----------
+function bindDrop(drop, input, handler) {
+  drop.onclick = () => input.click();
+  input.onchange = () => input.files[0] && handler(input.files[0]);
+}
+
+bindDrop($('dropHide'), $('fileHide'), async f => {
+  origFile = f;
+  origData = await loadImage(f);
+  drawTo($('cvOrig'), origData);
+  $('cvStego').width = 0;
+  $('analysis').classList.add('hidden');
+  $('btnSave').classList.add('hidden');
+  $('dropHide').textContent = f.name;
+  updateInfo();
+});
+
+$('msg').oninput = updateInfo;
+['chR', 'chG', 'chB'].forEach(id => $(id).onchange = updateInfo);
+
+$('btnHide').onclick = async () => {
+  if (!origData) return alert('Спочатку оберіть зображення');
+  const mask = getMask();
+  if (!mask.length) return alert('Оберіть хоча б один канал');
+  try {
+    const key = $('keyHide').value.trim();
+    const res = await hide_message(origData, $('msg').value, mask, key);
+    stegoData = res.image;
+    drawTo($('cvStego'), stegoData);
+    stegoBlob = await new Promise(r => $('cvStego').toBlob(r, 'image/png'));
+    renderSteps($('msg').value, key, mask);
+    renderAnalysis(res, mask);
+    $('analysis').classList.remove('hidden');
+    $('btnSave').classList.remove('hidden');
+  } catch (e) {
+    alert(e.message);
+  }
+};
+
+$('btnSave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(stegoBlob);
+  a.download = origFile.name.replace(/\.[^.]+$/, '') + '_stego.png';
+  a.click();
+};
+
+let extData = null;
+bindDrop($('dropExt'), $('fileExt'), async f => {
+  extData = await loadImage(f);
+  drawTo($('cvExt'), extData);
+  $('extCap').textContent = f.name + ' · ' + extData.width + '×' + extData.height;
+  $('dropExt').textContent = f.name;
+  $('extResult').innerHTML = '';
+});
+
+$('btnExt').onclick = async () => {
+  if (!extData) return alert('Спочатку оберіть зображення');
+  const r = await extract_message(extData, $('keyExt').value.trim());
+  const ch = r.mask ? ' · канали ' + r.mask.map(c => CHANNELS[c]).join(', ') : '';
+  $('extResult').innerHTML = r.ok
+    ? '<h2>Знайдено повідомлення</h2><div class="info">' + r.length + ' байт' + ch + (r.encrypted ? ' · розшифровано ключем' : ' · без шифрування') + '</div><div class="result">' + r.text.replace(/</g, '&lt;') + '</div>'
+    : '<div class="result err">' + r.error + ch + '</div>';
+};
+
+bindDrop($('dropDet'), $('fileDet'), async f => {
+  const data = await loadImage(f);
+  $('dropDet').textContent = f.name;
+  drawTo($('cvDet'), data);
+  const n = data.width * data.height, d = data.data;
+  const lsb = new ImageData(data.width, data.height);
+  const ones = [0, 0, 0], same = [0, 0, 0];
+  for (let p = 0; p < n; p++) {
+    for (let c = 0; c < 3; c++) {
+      const bit = d[p * 4 + c] & 1;
+      lsb.data[p * 4 + c] = bit * 255;
+      ones[c] += bit;
+      if (p > 0 && bit === (d[(p - 1) * 4 + c] & 1)) same[c]++;
+    }
+    lsb.data[p * 4 + 3] = 255;
+  }
+  drawTo($('cvLsb'), lsb);
+  $('detTable').innerHTML = [0, 1, 2].map(c => '<tr><td>' + CHANNELS[c] + '</td><td>' + (ones[c] / n * 100).toFixed(2) + ' %</td><td>' + (same[c] / (n - 1) * 100).toFixed(2) + ' %</td></tr>').join('');
+  const r = await extract_message(data, '');
+  const found = r.ok || r.mask;
+  $('detResult').innerHTML = '<div class="result' + (found ? '' : ' err') + '">' +
+    f.name + ' (' + fmtSize(f.size) + ', ' + f.type.replace('image/', '').toUpperCase() + ')\n' +
+    (found ? 'Знайдено маркер прихованого повідомлення' + (r.ok ? ':\n' + r.text : ' (дані зашифровані)') : 'Маркер цієї програми не знайдено') + '</div>';
+});
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['hide', 'extract', 'detect'].forEach(t => $(t).classList.toggle('hidden', t !== b.dataset.tab));
+});
+
+updateInfo();
+</script>
+</body>
+</html>
